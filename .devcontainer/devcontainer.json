@@ -32,8 +32,13 @@
     "5001": { "label": "Admin", "onAutoForward": "openBrowser" }
   },
 
-  // Installs pixi and the Python environment for scripts/
+  // Installs pixi and the Python environment for scripts/. pixi lives in
+  // ~/.pixi/bin; put it on PATH for every terminal and process here rather
+  // than relying on the installer to edit shell rc files.
   "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "remoteEnv": {
+    "PATH": "/home/vscode/.pixi/bin:${containerEnv:PATH}"
+  },
 
   // Optionally: run jekyll serve automatically on container entering using the Docker entrypoint
   "postAttachCommand": "./bin/entry_point.sh",
