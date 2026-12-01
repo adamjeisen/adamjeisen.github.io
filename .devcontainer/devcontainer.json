@@ -37,7 +37,11 @@
   // than relying on the installer to edit shell rc files.
   "postCreateCommand": "bash .devcontainer/post-create.sh",
   "remoteEnv": {
-    "PATH": "/home/vscode/.pixi/bin:${containerEnv:PATH}"
+    "PATH": "/home/vscode/.pixi/bin:${containerEnv:PATH}",
+    // pixi fails to detect glibc in this image ("unsupported-platform:
+    // __glibc"), so declare it. The image is Debian (glibc >= 2.36); the
+    // locked packages need >= 2.17. post-create.sh checks the real version.
+    "CONDA_OVERRIDE_GLIBC": "2.28"
   },
 
   // Optionally: run jekyll serve automatically on container entering using the Docker entrypoint
