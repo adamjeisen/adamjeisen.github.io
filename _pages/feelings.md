@@ -270,6 +270,10 @@ description: my attempts to visually and sonically capture my feelings & experie
         bounded by c_limit to large_max_px on its long side, so the PhotoSwipe
         dimensions are scaled the same way (integer floor; Cloudinary may round,
         a <=1px difference that only affects the zoom limit).
+        The large image is in data-pswp-src, which PhotoSwipe 5 prefers over href.
+        The href points at the small thumbnail, so crawlers that follow links don't
+        download every ~550 KB lightbox image (see scripts/CLOUDINARY.md section 5).
+        Without JavaScript, a click opens the thumbnail.
       {% endcomment %}
       {% if photo.thumb_url %}{% assign thumb_url = photo.thumb_url %}{% else %}{% assign thumb_url = photo.url | replace: '/upload/', thumb_prefix %}{% endif %}
       {% if photo.large_url %}{% assign large_url = photo.large_url %}{% else %}{% assign large_url = photo.url | replace: '/upload/', large_prefix %}{% endif %}
@@ -281,7 +285,8 @@ description: my attempts to visually and sonically capture my feelings & experie
         {% assign large_w = photo.width %}
         {% assign large_h = photo.height %}
       {% endif %}
-      <a href="{{ large_url }}"
+      <a href="{{ thumb_url }}"
+         data-pswp-src="{{ large_url }}"
          data-pswp-width="{{ large_w }}"
          data-pswp-height="{{ large_h }}"
          data-event-title="{{ event.title }}"

@@ -202,3 +202,15 @@ Projection, not a measurement: with near-zero bandwidth from 11-11 on, usage fir
 around 2026-11-27, or around 12-04 at 0.23 GB/day. This assumes the 30-day window ends the day before
 and that storage (11.92 credits) and transformations (1.18) stay flat. The Nov 2–7 spike leaves the
 window in early December.
+
+**Update 2026-12-01.**
+- Nov 8–26 stayed near zero: at most 0.14 GB a day.
+- Nov 27–30 had 0.55, 0.49, 0.49 and 0.34 GB, about 3,490 requests in total, averaging **~530 KB per
+  request**. That matches the 2560 px lightbox images (`large_url`), not originals (Nov 2–7 averaged
+  ~2.9 MB per request). Over the same period the 30-day transformation count rose to 3,545 (from 1,178
+  on Nov 11), and storage rose to 13.66 credits (from 11.92) as those lightbox images were generated.
+- Inference, not verified: something worked through the page's `<a href>` links to the lightbox images.
+- Mitigation: since 2026-12-01 each photo's `<a href>` points at its thumbnail, and the lightbox image is
+  only in `data-pswp-src`, which PhotoSwipe 5.4.4 reads in preference to `href`. Crawlers that follow
+  links no longer reach the large images. Crawlers that scrape every URL in the page source still can,
+  so this is a deterrent, not a block.
