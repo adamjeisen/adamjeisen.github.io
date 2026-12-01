@@ -1,7 +1,10 @@
 // For format details, see https://aka.ms/devcontainer.json. For config options, see the
 // README at: https://github.com/devcontainers/templates/tree/main/src/jekyll
+//
+// Used by GitHub Codespaces. Jekyll serves the site on port 8080; the admin
+// server (`pixi run admin`) runs on port 5001. See scripts/README.md.
 {
-  "name": "Jekyll",
+  "name": "Jekyll + admin",
   "image": "mcr.microsoft.com/devcontainers/jekyll",
 
   // Features to add to the dev container. More info: https://containers.dev/features.
@@ -9,8 +12,28 @@
     "ghcr.io/rocker-org/devcontainer-features/apt-packages:1": {
       "packages": "build-essential,imagemagick,inotify-tools,jupyter-nbconvert,procps,ruby-full,zlib1g-dev"
     },
-    "ghcr.io/devcontainers-contrib/features/prettier:1": {}
+    "ghcr.io/devcontainers-extra/features/prettier:1": {}
   },
+
+  // Codespaces offers to fill these from your Codespaces secrets
+  // (github.com/settings/codespaces). They arrive as environment variables,
+  // so no .env file is needed in a codespace.
+  "secrets": {
+    "SPOTIFY_CLIENT_ID": { "description": "Spotify app client ID (album lookups in the admin server)" },
+    "SPOTIFY_CLIENT_SECRET": { "description": "Spotify app client secret" },
+    "CLOUDINARY_CLOUD_NAME": { "description": "Cloudinary cloud name (photo uploads)" },
+    "CLOUDINARY_API_KEY": { "description": "Cloudinary API key" },
+    "CLOUDINARY_API_SECRET": { "description": "Cloudinary API secret" }
+  },
+
+  "forwardPorts": [8080, 5001],
+  "portsAttributes": {
+    "8080": { "label": "Jekyll site", "onAutoForward": "notify" },
+    "5001": { "label": "Admin", "onAutoForward": "openBrowser" }
+  },
+
+  // Installs pixi and the Python environment for scripts/
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
 
   // Optionally: run jekyll serve automatically on container entering using the Docker entrypoint
   "postAttachCommand": "./bin/entry_point.sh",

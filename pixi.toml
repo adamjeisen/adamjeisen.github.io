@@ -1,0 +1,26 @@
+[workspace]
+name = "adamjeisen-site-scripts"
+description = "Python tooling for the site: the local admin server and maintenance scripts in scripts/"
+channels = ["conda-forge"]
+# osx-arm64 for the Mac, linux-64 for GitHub Codespaces
+platforms = ["osx-arm64", "linux-64"]
+
+[dependencies]
+python = "3.13.*"
+flask = ">=3.0"
+requests = ">=2.31"
+spotipy = ">=2.23"
+python-dotenv = ">=1.0"
+pyyaml = ">=6.0.3"
+# used by the Jekyll jupyter plugin when building notebooks into posts
+nbconvert = ">=7"
+
+[pypi-dependencies]
+# not packaged on conda-forge
+cloudinary = ">=1.36"
+
+[tasks]
+admin = { cmd = "python scripts/admin_server.py", description = "Admin UI for albums, photos, news, posts, etc. at http://localhost:5001" }
+album-covers = { cmd = "python scripts/download_album_covers.py", description = "Download missing Spotify album covers" }
+album-years = { cmd = "python scripts/add_album_years.py", description = "Fill in album release years from Spotify" }
+cloudinary-usage = { cmd = "python scripts/cloudinary_usage.py", description = "Report Cloudinary usage" }

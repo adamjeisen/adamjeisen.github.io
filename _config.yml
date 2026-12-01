@@ -208,8 +208,8 @@ exclude:
   - readme_preview/
   - vendor
   - scripts/
-  - pyproject.toml
-  - uv.lock
+  - pixi.toml
+  - pixi.lock
   - requirements.txt
 keep_files:
   - CNAME
