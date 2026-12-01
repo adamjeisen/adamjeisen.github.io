@@ -1,55 +1,49 @@
-# Album Cover Downloader
+# Site scripts
 
-This script downloads album cover images from Spotify for albums listed in `_data/albumsilike.csv`.
+Python tooling for editing the site's content. Everything here writes to files in the repo
+(`_data/`, `_news/`, `_posts/`, `_projects/`, `_books/`, `_bibliography/`, `assets/`). Nothing goes
+live until you commit and push to `master`, which triggers the deploy workflow that rebuilds `gh-pages`.
 
-## Setup
+The environment is managed by [pixi](https://pixi.sh) (`pixi.toml` and `pixi.lock` at the repo root).
 
-1. Install dependencies:
+## Run it locally (Mac)
+
 ```bash
-pip install -r requirements.txt
+brew install pixi            # once
+cp .env.example .env         # once, then fill in the values
+pixi run admin               # http://localhost:5001
 ```
 
-2. Set up Spotify API credentials:
+Other tasks: `pixi run album-covers`, `pixi run album-years`, `pixi run cloudinary-usage`
+(`pixi task list` shows them all). For one-off scripts, `pixi run python scripts/<name>.py`, or
+`pixi shell` and then plain `python`.
 
-   You'll need to get your Spotify API credentials from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
+## Run it in GitHub Codespaces
 
-   Then, set the credentials as environment variables. You can do this in one of two ways:
+1. Add the five secrets from `.env.example` as Codespaces secrets for this repository at
+   <https://github.com/settings/codespaces>. You only do this once.
+2. On GitHub: **Code → Codespaces → Create codespace on master**. The first build takes a few
+   minutes. It installs pixi and the environment (`.devcontainer/post-create.sh`) and starts Jekyll on
+   port 8080.
+3. In the codespace terminal: `pixi run admin`. Port 5001 opens in your browser. Keep the port's
+   visibility **Private** (the default); the admin server has no login of its own.
+4. Commit and push your changes from the codespace (Source Control panel or `git` in the terminal).
 
-   **Option 1: Set environment variables in your terminal**
-   ```bash
-   export SPOTIFY_CLIENT_ID='your_client_id'
-   export SPOTIFY_CLIENT_SECRET='your_client_secret'
-   ```
+## Secrets
 
-   **Option 2: Create a local .env file (not tracked in git)**
-   Create a file named `.env` in the scripts directory with:
-   ```
-   SPOTIFY_CLIENT_ID=your_client_id
-   SPOTIFY_CLIENT_SECRET=your_client_secret
-   ```
-   Then install python-dotenv:
-   ```bash
-   pip install python-dotenv
-   ```
-   And add this line at the top of the script:
-   ```python
-   from dotenv import load_dotenv
-   load_dotenv()
-   ```
+`.env` (repo root, git-ignored) holds the credentials; see `.env.example` for the names. In
+Codespaces they come from Codespaces secrets as environment variables instead.
 
-## Usage
+- **Spotify**: album lookups, covers and years (<https://developer.spotify.com/dashboard>)
+- **Cloudinary**: photo uploads for the Feelings page; see `CLOUDINARY.md`
 
-Run the script:
-```bash
-python download_album_covers.py
-```
+Never commit real values.
 
-The script will:
-1. Read albums from `_data/albumsilike.csv`
-2. Check which album covers already exist in `assets/img/albums I like/`
-3. Download missing album covers from Spotify
-4. Save them with proper filename sanitization
+## Scripts
 
-## Security Note
-
-Never commit your Spotify API credentials to git. The `.env` file is already in `.gitignore` to prevent accidental commits. 
+| Script | What it does |
+| --- | --- |
+| `admin_server.py` | Flask admin UI for albums, photos, news, posts, projects, books, publications and site settings |
+| `download_album_covers.py` | Downloads missing covers for `_data/albumsilike.csv` into `assets/img/albums I like/` |
+| `add_album_years.py` | Fills in release years in `_data/albumsilike.csv` |
+| `cloudinary_*.py` | Cloudinary maintenance (signed URLs, delivery checks, usage reports); see `CLOUDINARY.md` |

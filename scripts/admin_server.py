@@ -3360,6 +3360,8 @@ if __name__ == "__main__":
     PORT = 5001
     url = f"http://localhost:{PORT}"
     print(f"\nAdmin Server running at {url}\n")
-    # Open browser after a short delay so the server is ready
-    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    # Open browser after a short delay so the server is ready. In Codespaces
+    # there is no local browser; the forwarded port opens the page instead.
+    if not os.getenv("CODESPACES"):
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     app.run(host="127.0.0.1", port=PORT, debug=False)

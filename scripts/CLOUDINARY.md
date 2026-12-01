@@ -103,14 +103,14 @@ Credentials come from the environment in every step that needs them: `CLOUDINARY
 
 1. Sign the existing photos, then commit the updated `_data/feelings.json`:
    ```bash
-   python scripts/cloudinary_sign_urls.py
+   pixi run python scripts/cloudinary_sign_urls.py
    ```
    ```bash
-   python scripts/cloudinary_sign_urls.py --check
+   pixi run python scripts/cloudinary_sign_urls.py --check
    ```
 2. Merge to `master` and let the deploy finish. On `/feelings/`, check that thumbnails load, the
    lightbox opens, and the image URLs contain `s--…--`.
-3. Run `python scripts/cloudinary_check_delivery.py` for a baseline. Every probe should return 200 at
+3. Run `pixi run python scripts/cloudinary_check_delivery.py` for a baseline. Every probe should return 200 at
    this point.
 4. Console → Settings → Security → **Strict transformations: on**. Leave *Allowed strict referral
    domains* empty; it isn't needed, because signed URLs pass. Run the checker with `--seed 1`.
@@ -148,11 +148,11 @@ Email to Cloudinary support (sent via the support portal on 2026-11-11, based on
 `scripts/cloudinary_usage.py` (credentials from the environment, as above):
 
 ```bash
-python scripts/cloudinary_usage.py inspect
+pixi run python scripts/cloudinary_usage.py inspect
 ```
 
 ```bash
-python scripts/cloudinary_usage.py daily --semantics per_day --out cloudinary_daily_usage.csv
+pixi run python scripts/cloudinary_usage.py daily --semantics per_day --out cloudinary_daily_usage.csv
 ```
 
 **Confirmed 2026-11-11: a per-date `usage(date=…)` call returns that day's usage (`per_day`).**
@@ -181,7 +181,7 @@ Because originals can still be downloaded by anyone who has their URL (§2), wat
 Credentials are needed:
 
 ```bash
-python scripts/cloudinary_usage.py daily --semantics per_day --days 14 --out cloudinary_daily_usage.csv
+pixi run python scripts/cloudinary_usage.py daily --semantics per_day --days 14 --out cloudinary_daily_usage.csv
 ```
 
 Reference points (2026-10-12 … 11-10, after the site stopped linking originals on 11-11, so future

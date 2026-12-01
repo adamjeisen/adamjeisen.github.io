@@ -13,6 +13,16 @@ node_modules/
 vendor
 .idea
 .env
-.venvcloudinary_daily_usage*.csv
+.venv
+cloudinary_daily_usage*.csv
 cloudinary_usage_raw*.json
 __pycache__/
+
+# pixi environments (lockfile pixi.lock IS tracked)
+.pixi/
+
+# machine-specific Claude Code settings
+.claude/settings.local.json
+
+# spotipy token cache
+.cache
