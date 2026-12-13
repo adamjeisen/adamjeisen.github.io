@@ -11,8 +11,9 @@
   "features": {
     "ghcr.io/rocker-org/devcontainer-features/apt-packages:1": {
       "packages": "build-essential,imagemagick,inotify-tools,jupyter-nbconvert,procps,ruby-full,zlib1g-dev"
-    },
-    "ghcr.io/devcontainers-extra/features/prettier:1": {}
+    }
+    // No prettier feature: its install failed in Codespaces and stopped the
+    // whole build. The Prettier VS Code extension below bundles its own copy.
   },
 
   // Codespaces offers to fill these from your Codespaces secrets
