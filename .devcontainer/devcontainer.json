@@ -1,8 +1,8 @@
 // For format details, see https://aka.ms/devcontainer.json. For config options, see the
 // README at: https://github.com/devcontainers/templates/tree/main/src/jekyll
 //
-// Used by GitHub Codespaces. Jekyll serves the site on port 8080; the admin
-// server (`pixi run admin`) runs on port 5001. See scripts/README.md.
+// Used by GitHub Codespaces. Opening the codespace starts the admin server on
+// port 5001 and a Jekyll preview of the site on port 8080. See scripts/README.md.
 {
   "name": "Jekyll + admin",
   "image": "mcr.microsoft.com/devcontainers/jekyll",
@@ -28,8 +28,10 @@
 
   "forwardPorts": [8080, 5001],
   "portsAttributes": {
-    "8080": { "label": "Jekyll site", "onAutoForward": "notify" },
-    "5001": { "label": "Admin", "onAutoForward": "openBrowser" }
+    // "notify" shows a tap-to-open message. "openBrowser" opens a tab with no
+    // tap, which Safari (iPad) blocks as a pop-up.
+    "5001": { "label": "Admin", "onAutoForward": "notify" },
+    "8080": { "label": "Jekyll site preview", "onAutoForward": "silent" }
   },
 
   // Installs pixi and the Python environment for scripts/. pixi lives in
@@ -44,8 +46,12 @@
     "CONDA_OVERRIDE_GLIBC": "2.28"
   },
 
-  // Optionally: run jekyll serve automatically on container entering using the Docker entrypoint
-  "postAttachCommand": "./bin/entry_point.sh",
+  // Every time the codespace is opened: start the admin server and the Jekyll
+  // preview side by side (each gets its own terminal).
+  "postAttachCommand": {
+    "admin": "bash .devcontainer/start-admin.sh",
+    "site": "./bin/entry_point.sh"
+  },
 
   "customizations": {
     "vscode": {

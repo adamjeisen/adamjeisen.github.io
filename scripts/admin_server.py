@@ -249,6 +249,11 @@ def cloudinary_delete(url: str) -> None:
 # ---------------------------------------------------------------------------
 app = Flask(__name__)
 
+# Publish button: unpublished-changes count and one-commit publish (see admin_publish.py)
+import admin_publish  # noqa: E402
+
+publisher = admin_publish.register(app, REPO_ROOT)
+
 
 @app.route("/api/albums", methods=["GET"])
 def get_albums():
@@ -3364,4 +3369,9 @@ if __name__ == "__main__":
     # there is no local browser; the forwarded port opens the page instead.
     if not os.getenv("CODESPACES"):
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
-    app.run(host="127.0.0.1", port=PORT, debug=False)
+    print(f"Git: {publisher.sync_on_start()}\n")
+    # In a codespace, listen on all interfaces so port forwarding always reaches
+    # the server; the forwarded port is still private to your GitHub account.
+    # On your own machine, stay on localhost: the admin has no login.
+    host = "0.0.0.0" if os.getenv("CODESPACES") else "127.0.0.1"
+    app.run(host=host, port=PORT, debug=False)
