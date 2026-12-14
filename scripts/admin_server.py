@@ -28,7 +28,12 @@ import cloudinary.api
 import cloudinary.uploader
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cloudinary_common import feelings_image_config, signed_photo_urls  # noqa: E402
+from cloudinary_common import (  # noqa: E402
+    canonical_original_url,
+    feelings_image_config,
+    parse_original_url,
+    signed_photo_urls,
+)
 
 from admin_helpers import (
     parse_markdown, serialize_markdown, read_markdown_file, write_markdown_file,
@@ -219,27 +224,27 @@ def find_event_index(month: dict, event_id: str) -> int:
     return -1
 
 
-def cloudinary_public_id(url: str) -> str:
-    """Extract Cloudinary public_id from a secure URL."""
+def cloudinary_asset(url: str) -> tuple[str, str]:
+    """(public_id, delivery type) of a stored original URL; ("", "") if unparseable."""
     try:
-        path = url.split("/upload/")[-1]
-        # Strip version segment (v<digits>/) if present
-        if path.startswith("v") and "/" in path:
-            parts = path.split("/", 1)
-            if parts[0][1:].isdigit():
-                path = parts[1]
-        # Remove file extension
-        return path.rsplit(".", 1)[0]
-    except Exception:
-        return ""
+        p = parse_original_url(url)
+        return p["public_id"], p["type"]
+    except ValueError:
+        return "", ""
+
+
+def cloudinary_public_id(url: str) -> str:
+    """Extract Cloudinary public_id from a stored original URL (upload or private)."""
+    return cloudinary_asset(url)[0]
 
 
 def cloudinary_delete(url: str) -> None:
     """Delete a Cloudinary asset by URL. Logs warnings but never raises."""
     try:
-        public_id = cloudinary_public_id(url)
+        public_id, delivery_type = cloudinary_asset(url)
         if public_id:
-            cloudinary.uploader.destroy(public_id, resource_type="image")
+            cloudinary.uploader.destroy(public_id, resource_type="image", type=delivery_type,
+                                        invalidate=True)
     except Exception as e:
         print(f"Warning: Cloudinary delete failed for {url}: {e}")
 
@@ -859,10 +864,14 @@ def tis_upload_photo(month_id, event_id):
     # Upload to Cloudinary first to get the canonical etag hash
     file_bytes = file.read()
     try:
+        # type="private": the original keeps the phone's GPS EXIF, so it must not be
+        # publicly downloadable (scripts/CLOUDINARY.md section 6). The signed thumbnail and
+        # lightbox URLs below still work, and derived images carry no metadata.
         result = cloudinary.uploader.upload(
             file_bytes,
             folder="things-i-saw",
             resource_type="image",
+            type="private",
             image_metadata=True,
         )
     except Exception as e:
@@ -893,14 +902,16 @@ def tis_upload_photo(month_id, event_id):
             date_taken = meta[key]
             break
 
+    # A private asset's secure_url is itself signed; store the canonical unsigned form.
+    original_url = canonical_original_url(result["secure_url"])
     try:
-        signed = signed_photo_urls(result["secure_url"], feelings_image_config())
+        signed = signed_photo_urls(original_url, feelings_image_config())
     except (Exception, SystemExit) as e:  # never lose an upload over this; --check flags it
-        print(f"Warning: could not sign URLs for {result['secure_url']}: {e}")
+        print(f"Warning: could not sign URLs for {original_url}: {e}")
         signed = {}
 
     photo = {
-        "url": result["secure_url"],
+        "url": original_url,
         **signed,
         "caption": caption,
         "width": width,
@@ -999,12 +1010,13 @@ def tis_backfill_hashes():
             for photo in event.get("photos", []):
                 if photo.get("hash"):
                     continue
-                public_id = cloudinary_public_id(photo.get("url", ""))
+                public_id, delivery_type = cloudinary_asset(photo.get("url", ""))
                 if not public_id:
                     errors += 1
                     continue
                 try:
-                    info = cloudinary.api.resource(public_id, resource_type="image")
+                    info = cloudinary.api.resource(public_id, resource_type="image",
+                                                   type=delivery_type)
                     photo["hash"] = info.get("etag", "")
                     if photo["hash"]:
                         updated += 1
@@ -1951,7 +1963,7 @@ function photoCardHtml(monthId, eventId, photo, idx, total) {
   // Signed thumbnail (same as the public grid), so it keeps working with Strict
   // transformations (on) and never pulls the full-size original.
   // Unsigned fallback only for photos not yet signed (scripts/cloudinary_sign_urls.py).
-  const thumb = photo.thumb_url || photo.url.replace('/upload/', '/upload/w_400,h_400,c_fill,g_auto,q_auto,f_auto/');
+  const thumb = photo.thumb_url || photo.url.replace(/\/(upload|private)\//, '/$1/w_400,h_400,c_fill,g_auto,q_auto,f_auto/');
   const dateStr = photo.date_taken ? `<span class="photo-date">${escHtml(photo.date_taken)}</span>` : '';
   const isHidden = photo.hidden;
   const hideLabel = isHidden ? 'Show' : 'Hide';

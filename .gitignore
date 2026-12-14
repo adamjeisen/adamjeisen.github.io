@@ -26,3 +26,6 @@ __pycache__/
 
 # spotipy token cache
 .cache
+
+# log of upload<->private conversions (scripts/cloudinary_make_private.py)
+cloudinary_private_log*.jsonl

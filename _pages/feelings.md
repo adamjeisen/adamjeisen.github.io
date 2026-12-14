@@ -213,6 +213,8 @@ description: my attempts to visually and sonically capture my feelings & experie
 
 {% assign thumb_prefix = '/upload/' | append: site.feelings_images.thumb_transform | append: '/' %}
 {% assign large_prefix = '/upload/' | append: site.feelings_images.large_transform | append: '/' %}
+{% assign thumb_prefix_private = '/private/' | append: site.feelings_images.thumb_transform | append: '/' %}
+{% assign large_prefix_private = '/private/' | append: site.feelings_images.large_transform | append: '/' %}
 {% assign large_max_px = site.feelings_images.large_max_px | plus: 0 %}
 
 {% assign total_photos = 0 %}
@@ -274,9 +276,11 @@ description: my attempts to visually and sonically capture my feelings & experie
         The href points at the small thumbnail, so crawlers that follow links don't
         download every ~550 KB lightbox image (see scripts/CLOUDINARY.md section 5).
         Without JavaScript, a click opens the thumbnail.
+        photo.url is `upload` or `private` type (private since Dec 2026: originals carry
+        GPS EXIF, see scripts/CLOUDINARY.md section 6); the fallback handles both.
       {% endcomment %}
-      {% if photo.thumb_url %}{% assign thumb_url = photo.thumb_url %}{% else %}{% assign thumb_url = photo.url | replace: '/upload/', thumb_prefix %}{% endif %}
-      {% if photo.large_url %}{% assign large_url = photo.large_url %}{% else %}{% assign large_url = photo.url | replace: '/upload/', large_prefix %}{% endif %}
+      {% if photo.thumb_url %}{% assign thumb_url = photo.thumb_url %}{% else %}{% assign thumb_url = photo.url | replace: '/upload/', thumb_prefix | replace: '/private/', thumb_prefix_private %}{% endif %}
+      {% if photo.large_url %}{% assign large_url = photo.large_url %}{% else %}{% assign large_url = photo.url | replace: '/upload/', large_prefix | replace: '/private/', large_prefix_private %}{% endif %}
       {% if photo.width >= photo.height %}{% assign long_side = photo.width %}{% else %}{% assign long_side = photo.height %}{% endif %}
       {% if long_side > large_max_px %}
         {% assign large_w = photo.width | times: large_max_px | divided_by: long_side %}
