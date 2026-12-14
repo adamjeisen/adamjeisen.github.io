@@ -57,11 +57,12 @@ from downloading it at full size. Crawlers had harvested those URLs; that was th
 
 Blocking originals would mean moving the photos to the **`private`** delivery type, where originals
 need a signed URL. That needs a type change on all 4,134 assets, re-signing every URL for the new
-type, a redeploy, and making the admin server upload as `private`. It probably also means
-regenerating the derived images, roughly 4.1k transformations (~4.1 credits) for thumbnails plus
-more for lightbox images as they are opened (an estimate). The exact API call and whether derived
-images carry over are unverified; test on one photo first. **Decision (2026-11-11): not doing this
-now.** Watch usage instead (§5) and convert only if bandwidth on originals climbs again.
+type, a redeploy, and making the admin server upload as `private`. **Decision (2026-11-11): not
+doing this now.** Watch usage instead (§5).
+
+**Superseded 2026-12-14: the photos are now `private`.** The originals turned out to carry GPS
+coordinates in their EXIF, so they were converted to stop that leaking further. Derived images carried
+over, so no transformation credits were spent. See §6.
 
 - `_config.yml` → `feelings_images` (the single source of truth):
   - `thumb_transform: w_400,h_400,c_fill,g_auto,q_auto,f_auto`. This is the grid thumbnail. It is the
@@ -177,8 +178,9 @@ unless each response's `date_requested` echoes the requested date. Use `--date-f
 
 ## 5. Watching for a return of crawler traffic
 
-Because originals can still be downloaded by anyone who has their URL (§2), watch daily bandwidth.
-Credentials are needed:
+This section predates §6. Since 2026-12-14 originals can no longer be downloaded without a signed
+URL, so the "trigger for converting" below is history. Daily bandwidth is still worth watching, since
+the signed thumbnails and lightbox images are public. Credentials are needed:
 
 ```bash
 pixi run python scripts/cloudinary_usage.py daily --semantics per_day --days 14 --out cloudinary_daily_usage.csv
@@ -191,7 +193,7 @@ site traffic should be lower than this):
 - spike days were 1.0–6.8 GB (Oct 13–14, Nov 2–7). Together those 8 days were 82% of the window's bandwidth;
 - after the crawlers stopped: 0.01 GB/day (Nov 8–9) and 0.06 GB (Nov 10).
 
-**Trigger for converting to `private` (§2):** any day above ~0.8 GB (the script's spike threshold for
+**Trigger for converting to `private` (§2; done for another reason, see §6):** any day above ~0.8 GB (the script's spike threshold for
 that window was 0.78 GB), or several days in a row well above the post-Nov-11 baseline. The usage
 API doesn't break bandwidth down by URL. To confirm the traffic is for originals, check the
 Cloudinary console's reports, if the plan includes them, or probe whether the spike matches harvested
@@ -214,3 +216,38 @@ window in early December.
   only in `data-pswp-src`, which PhotoSwipe 5.4.4 reads in preference to `href`. Crawlers that follow
   links no longer reach the large images. Crawlers that scrape every URL in the page source still can,
   so this is a deterrent, not a block.
+
+## 6. Private delivery type (2026-12-14)
+
+**Why.** A check of 15 randomly chosen originals found GPS coordinates in the EXIF of 14 of them
+(iPhone photos). Anyone holding an original's URL could read where each photo was taken, and crawlers
+had harvested those URLs (§5). The derived images the site uses (thumbnail and 2560 px lightbox)
+carry no EXIF at all (0 tags in the samples checked), so only the originals were a problem.
+
+**What `private` does (measured on one hidden photo first, then on the full set):**
+
+| Request | Before (`upload`) | After (`private`) |
+|---|---|---|
+| Untransformed original, unsigned | 200 | **401** |
+| Old original URL `/image/upload/v…/<id>.jpg` | 200 | 401 (account restricts `upload`) |
+| Old signed `upload` thumbnail / lightbox URL | 200 | 404 |
+| New signed `private` thumbnail / lightbox URL (site) | n/a | 200 |
+| Existing derived image of a private asset, unsigned | n/a | 200 (no EXIF) |
+
+The rename moves the asset's existing derived images with it, so nothing was regenerated and no
+transformation credits were used. The version number in the URL does not change. The signature does,
+because the delivery type is part of the signed path, so every `thumb_url` / `large_url` was re-signed.
+
+**What was done:**
+
+1. `scripts/cloudinary_make_private.py` renamed each photo with the Upload API
+   (`rename(public_id, public_id, type="upload", to_type="private", invalidate=True)`), rewrote its
+   `url` to the `/image/private/v…/` form and re-signed `thumb_url` / `large_url`. It is resumable and
+   logs every rename to `cloudinary_private_log.jsonl` (git-ignored; keep it locally if you want an
+   audit trail). `--revert` does the reverse.
+2. `cloudinary_sign_urls.py --check` now also checks that each signed URL's type matches its `url`.
+3. `admin_server.py` uploads new photos as `private`, and delete/backfill pass the photo's type.
+4. `_pages/feelings.md` and `cloudinary_check_delivery.py` handle both types.
+
+**Limits.** Copies already harvested from the public originals keep their GPS data; this only stops
+further leaks. Signed thumbnail and lightbox URLs are still public by design.
