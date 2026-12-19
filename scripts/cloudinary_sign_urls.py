@@ -14,9 +14,11 @@ Adds `thumb_url` and `large_url` to each photo in _data/feelings.json, using the
 transformation strings in _config.yml (feelings_images). Re-run after changing those
 strings. New uploads through scripts/admin_server.py are signed automatically.
 
---check exits non-zero if any photo (hidden ones included) has a missing signed URL
-or one built from a transformation that no longer matches _config.yml. It must pass
-before every deploy: an unsigned photo's images can't be generated under Strict mode.
+--check exits non-zero if any photo (hidden ones included) has a missing signed URL,
+one built from a transformation that no longer matches _config.yml, or one whose
+delivery type (upload/private) differs from the photo's `url`. It also reports how many
+photos are still `upload` type. It must pass before every deploy: an unsigned photo's
+images can't be generated under Strict mode.
 """
 
 from __future__ import annotations
@@ -26,8 +28,10 @@ import sys
 
 from cloudinary_common import (
     configure_cloudinary,
+    delivery_type_of,
     feelings_image_config,
     iter_photos,
+    parse_original_url,
     read_feelings,
     signed_photo_urls,
     transform_of,
@@ -39,12 +43,32 @@ def problems(data: list, fi: dict) -> list[str]:
     out = []
     want = {"thumb_url": fi["thumb_transform"], "large_url": fi["large_transform"]}
     for m, e, p in iter_photos(data):
+        where = f"{m.get('id')}/{e.get('id')} {p.get('url')}"
+        try:
+            want_type = parse_original_url(p.get("url", ""))["type"]
+        except ValueError as exc:
+            out.append(f"{where}: {exc}")
+            continue
         for key, t in want.items():
             got = transform_of(p.get(key, ""))
             if got != t:
-                out.append(f"{m.get('id')}/{e.get('id')} {p.get('url')}: {key} "
+                out.append(f"{where}: {key} "
                            f"{'missing/unsigned' if got is None else f'has {got!r}, want {t!r}'}")
+            elif delivery_type_of(p[key]) != want_type:
+                out.append(f"{where}: {key} is {delivery_type_of(p[key])!r} type, "
+                           f"url is {want_type!r}; re-sign")
     return out
+
+
+def type_counts(data: list) -> dict:
+    counts: dict = {}
+    for _, _, p in iter_photos(data):
+        try:
+            t = parse_original_url(p.get("url", ""))["type"]
+        except ValueError:
+            t = "unparseable"
+        counts[t] = counts.get(t, 0) + 1
+    return counts
 
 
 def main() -> None:
@@ -62,7 +86,8 @@ def main() -> None:
             print(b)
         if bad:
             sys.exit(f"{len(bad)} problem(s) across {n} photos. Run without --check to (re)sign.")
-        print(f"OK: all {n} photos have signed thumb_url/large_url matching _config.yml.")
+        print(f"OK: all {n} photos have signed thumb_url/large_url matching _config.yml "
+              f"and their delivery type. Types: {type_counts(data)}")
         return
 
     configure_cloudinary()

@@ -18,10 +18,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = REPO_ROOT / "_config.yml"
 FEELINGS_JSON = REPO_ROOT / "_data" / "feelings.json"
 
-# https://res.cloudinary.com/<cloud>/image/upload/v<version>/<public_id>.<ext>
-# (exactly what the upload API's secure_url looks like; no transformation, no signature)
-_UPLOAD_URL = re.compile(
-    r"^https://res\.cloudinary\.com/(?P<cloud>[^/]+)/image/upload/"
+# Canonical "original" URL stored as `url` in _data/feelings.json:
+#   https://res.cloudinary.com/<cloud>/image/<type>/v<version>/<public_id>.<ext>
+# <type> is "private" since Dec 2026 (originals carry GPS EXIF; private originals need a
+# signature, see scripts/CLOUDINARY.md section 6) or "upload" for photos not yet converted.
+# For private assets this URL deliberately does NOT work unsigned; it only identifies the asset.
+DELIVERY_TYPES = ("upload", "private")
+_ORIGINAL_URL = re.compile(
+    r"^https://res\.cloudinary\.com/(?P<cloud>[^/]+)/image/(?P<type>upload|private)/"
+    r"(?:s--[A-Za-z0-9_-]+--/)?"  # private secure_url from the API is signed; ignore that part
     r"v(?P<version>\d+)/(?P<public_id>.+)\.(?P<ext>[A-Za-z0-9]+)$"
 )
 
@@ -81,27 +86,43 @@ def feelings_image_config() -> dict:
     return fi
 
 
-def parse_upload_url(url: str) -> dict:
-    m = _UPLOAD_URL.match(url)
+def parse_original_url(url: str) -> dict:
+    """{'cloud', 'type', 'version', 'public_id', 'ext'} of a stored original URL."""
+    m = _ORIGINAL_URL.match(url or "")
     if not m:
-        raise ValueError(f"not a plain Cloudinary upload URL: {url}")
+        raise ValueError(f"not a plain Cloudinary upload/private original URL: {url}")
     return m.groupdict()
+
+
+# Backwards-compatible name (older callers); accepts both delivery types now.
+parse_upload_url = parse_original_url
+
+
+def canonical_original_url(url: str, delivery_type: str | None = None) -> str:
+    """Unsigned canonical form of an original URL, optionally switched to another type."""
+    p = parse_original_url(url)
+    t = delivery_type or p["type"]
+    if t not in DELIVERY_TYPES:
+        raise ValueError(f"unknown delivery type {t!r}")
+    return (f"https://res.cloudinary.com/{p['cloud']}/image/{t}/"
+            f"v{p['version']}/{p['public_id']}.{p['ext']}")
 
 
 def signed_url(url: str, transformation: str) -> str:
     """Signed delivery URL for `transformation` applied to the original at `url`.
 
-    Requires cloudinary to be configured with the API secret. The signature covers
-    "<transformation>/<public_id>.<ext>" (the version is not part of it), so it only
-    changes if the transformation string or the secret changes.
+    The delivery type (upload/private) is taken from `url`. Requires cloudinary to be
+    configured with the API secret. The signature covers "<transformation>/<public_id>.<ext>"
+    (the version is not part of it). Re-sign after changing a transformation string, the
+    secret, or the delivery type (the type is part of the URL path).
     """
     import cloudinary.utils
 
-    p = parse_upload_url(url)
+    p = parse_original_url(url)
     out, _ = cloudinary.utils.cloudinary_url(
         p["public_id"],
         resource_type="image",
-        type="upload",
+        type=p["type"],
         format=p["ext"],
         version=p["version"],
         raw_transformation=transformation,
@@ -119,10 +140,20 @@ def signed_photo_urls(url: str, fi: dict) -> dict:
     }
 
 
+_SIGNED_DELIVERY = re.compile(
+    r"/image/(?P<type>upload|private)/s--[A-Za-z0-9_-]+--/(?P<t>.+?)/v\d+/(?P<rest>.+)$")
+
+
 def transform_of(delivery_url: str) -> str | None:
     """Transformation component of a signed delivery URL, or None if unsigned/unparseable."""
-    m = re.search(r"/image/upload/s--[A-Za-z0-9_-]+--/(.+?)/v\d+/", delivery_url or "")
-    return m.group(1) if m else None
+    m = _SIGNED_DELIVERY.search(delivery_url or "")
+    return m.group("t") if m else None
+
+
+def delivery_type_of(delivery_url: str) -> str | None:
+    """'upload' / 'private' for a signed delivery URL, or None if unsigned/unparseable."""
+    m = _SIGNED_DELIVERY.search(delivery_url or "")
+    return m.group("type") if m else None
 
 
 def iter_photos(data: list):

@@ -6,9 +6,11 @@ Needs no credentials. Run it BEFORE and AFTER each console security change
   * the site's signed URLs (thumb_url / large_url in _data/feelings.json) return 200,
     with and without a Referer;
   * new unsigned transformations (w_401) are blocked once Strict is on.
-Measured 2026-11-11: originals and already-generated unsigned thumbnails stay 200 even
-with "Uploaded" restricted (that setting only blocks *creating* images from unsigned
-URLs). Those rows are reported for information; see scripts/CLOUDINARY.md section 2.
+Measured 2026-11-11: `upload` originals and already-generated unsigned thumbnails stay
+200 even with "Uploaded" restricted (that setting only blocks *creating* images from
+unsigned URLs); see scripts/CLOUDINARY.md section 2. Since Dec 2026 the photos are
+`private` (section 6): the original without a signature and the old `upload` URL must
+then both be refused.
 
     python scripts/cloudinary_check_delivery.py               # 3 random photos
     python scripts/cloudinary_check_delivery.py --seed 7      # a different 3
@@ -26,7 +28,13 @@ import random
 
 import requests
 
-from cloudinary_common import feelings_image_config, iter_photos, read_feelings
+from cloudinary_common import (
+    canonical_original_url,
+    feelings_image_config,
+    iter_photos,
+    parse_original_url,
+    read_feelings,
+)
 
 BROWSER_ACCEPT = "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
 
@@ -58,16 +66,27 @@ def main() -> None:
 
     for p in photos[: args.n]:
         url = p["url"]
-        print(url)
+        t = parse_original_url(url)["type"]
+        print(f"{url}   [{t}]")
+        if t == "private":
+            # Since Dec 2026 (CLOUDINARY.md section 6): originals carry GPS EXIF and must
+            # not be downloadable; the old public upload URL must not work either.
+            original_label = "private original, unsigned   (must be 401)"
+            old_upload = canonical_original_url(url, "upload")
+        else:
+            original_label = "upload original              (info: 200 until converted)"
+            old_upload = None
         probes = {
             "SITE signed thumb_url        (must be 200)": p.get("thumb_url"),
             "SITE signed large_url        (must be 200)": p.get("large_url"),
-            "original                     (info: stays 200, see CLOUDINARY.md)": url,
-            "unsigned thumb (exists)      (info: stays 200, see CLOUDINARY.md)":
-                url.replace("/upload/", f"/upload/{fi['thumb_transform']}/", 1),
-            "unsigned w_401               (blocked once Strict is on)":
-                url.replace("/upload/", "/upload/w_401/", 1),
+            original_label: url,
+            "unsigned thumb (exists)      (info: no metadata)":
+                url.replace(f"/{t}/", f"/{t}/{fi['thumb_transform']}/", 1),
+            "unsigned w_401               (must be 401: Strict)":
+                url.replace(f"/{t}/", f"/{t}/w_401/", 1),
         }
+        if old_upload:
+            probes["old upload URL of original    (must be 401/404)"] = old_upload
         for label, u in probes.items():
             if not u:
                 print(f"  {label:<70} -- not signed yet (run cloudinary_sign_urls.py)")
